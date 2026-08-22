@@ -1,0 +1,225 @@
+# Selecionar tudo da tabela:
+
+SELECT * FROM leituras;
+
+# Selecionar apenas algumas colunas:
+
+SELECT id, datahora, temperatura, umidade FROM leituras;
+
+# Filtrar por condição (exemplo: temperatura maior que 25):
+
+SELECT * FROM leituras WHERE temperatura > 25;
+
+# Ordenar por temperatura (crescente):
+
+SELECT * FROM leituras ORDER BY temperatura ASC;
+
+# Ordenar por data/hora (decrescente):
+
+SELECT * FROM leituras ORDER BY datahora DESC;
+
+# Limitar resultados (exibir apenas 10 primeiros):
+
+SELECT * FROM leituras LIMIT 10;
+
+#Média da temperatura:
+
+SELECT AVG(temperatura) AS media_temperatura FROM leituras;
+
+# Valor máximo e mínimo de umidade:
+
+SELECT MAX(umidade) AS umidade_max, MIN(umidade) AS umidade_min FROM leituras;
+
+# Contar número de registros:
+
+SELECT COUNT(*) AS total_registros FROM leituras;
+
+# Filtrar por dia específico:
+
+SELECT * FROM leituras WHERE DATE(datahora) = '2026-07-24';
+
+# Filtrar por intervalo de tempo:
+
+SELECT * FROM leituras
+WHERE datahora BETWEEN '2026-07-23 15:05:00' AND '2026-07-23 15:07:00';
+
+# Agrupar por hora e calcular média da temperatura:
+
+SELECT HOUR(datahora) AS hora, AVG(temperatura) AS media_temp
+FROM leituras
+GROUP BY HOUR(datahora);
+
+# Ver registros onde som > 540 (ruído alto):
+
+SELECT * FROM leituras WHERE som > 540;
+
+# ////////////////////-------------------------------------------------////////////////////////////
+# Média, mínimo e máximo em uma única consulta:
+SELECT
+  AVG(temperatura) AS media_temp,
+  MIN(temperatura) AS temp_min,
+  MAX(temperatura) AS temp_max,
+  AVG(umidade) AS media_umidade,
+  MIN(umidade) AS umidade_min,
+  MAX(umidade) AS umidade_max
+FROM leituras;
+
+# Desvio padrão da temperatura (variação dos dados):
+
+SELECT STDDEV(temperatura) AS desvio_padrao_temp FROM leituras;
+
+# Média de temperatura por dia:
+
+SELECT DATE(datahora) AS dia, AVG(temperatura) AS media_temp
+FROM leituras
+GROUP BY DATE(datahora)
+ORDER BY dia ASC;
+
+# Média de som por hora:
+
+SELECT HOUR(datahora) AS hora, AVG(som) AS media_som
+FROM leituras
+GROUP BY HOUR(datahora)
+ORDER BY hora;
+
+# Filtrar registros com múltiplas condições:
+
+SELECT * FROM leituras
+WHERE temperatura BETWEEN 24.5 AND 25
+  AND umidade > 60
+  AND som < 540
+ORDER BY datahora DESC;
+
+# Usar CASE para categorizar valores:
+
+SELECT
+  id,
+  temperatura,
+  CASE
+    WHEN temperatura < 22 THEN 'Frio'
+    WHEN temperatura BETWEEN 22 AND 25 THEN 'Agradável'
+    ELSE 'Quente'
+  END AS categoria_temp
+FROM leituras;
+
+# Top 5 maiores valores de som:
+
+SELECT * FROM leituras
+ORDER BY som DESC
+LIMIT 5;
+
+# Registros com as 3 menores temperaturas:
+
+SELECT * FROM leituras
+ORDER BY temperatura ASC
+LIMIT 3;
+
+# Arredondar valores:
+
+SELECT ROUND(AVG(temperatura), 2) AS media_temp FROM leituras;
+
+# Concatenar informações:
+
+SELECT CONCAT('Em ', datahora, ' a temperatura foi ', temperatura, '°C') AS resumo
+FROM leituras
+LIMIT 10;
+
+# /////////////////////////----------------------------------------------/////////////////////////////////////////////
+
+# Detectar picos de som (ruído acima da média)
+SELECT id, datahora, som
+FROM leituras
+WHERE som > (SELECT AVG(som) + 2*STDDEV(som) FROM leituras)
+ORDER BY som DESC;
+
+# Detectar quedas bruscas de temperatura
+SELECT l1.id, l1.datahora, l1.temperatura AS temp_atual,
+       l2.temperatura AS temp_anterior,
+       (l1.temperatura - l2.temperatura) AS variacao
+FROM leituras l1
+JOIN leituras l2 ON l1.id = l2.id + 1
+WHERE (l1.temperatura - l2.temperatura) <= -0.5
+ORDER BY l1.datahora;
+
+# Detectar variações incomuns de umidade
+
+SELECT id, datahora, umidade
+FROM leituras
+WHERE umidade NOT BETWEEN (SELECT AVG(umidade) - 2*STDDEV(umidade) FROM leituras)
+                     AND (SELECT AVG(umidade) + 2*STDDEV(umidade) FROM leituras)
+ORDER BY datahora;
+
+# Detectar tendências (aumento contínuo de temperatura)
+
+SELECT l1.id, l1.datahora, l1.temperatura
+FROM leituras l1
+JOIN leituras l2 ON l1.id = l2.id + 1
+WHERE l1.temperatura > l2.temperatura
+ORDER BY l1.datahora;
+
+# Top 10 maiores variações de som
+
+SELECT l1.id, l1.datahora, ABS(l1.som - l2.som) AS variacao_som
+FROM leituras l1
+JOIN leituras l2 ON l1.id = l2.id + 1
+ORDER BY variacao_som DESC
+LIMIT 10;
+
+# //////////////////////////////---------------------------------------------------///////////////////////////////////
+
+# Média móvel (suavizar variações)
+
+SELECT
+  l1.id,
+  l1.datahora,
+  l1.temperatura,
+  (SELECT AVG(l2.temperatura)
+   FROM leituras l2
+   WHERE l2.id BETWEEN l1.id-5 AND l1.id) AS media_movel_temp
+FROM leituras l1
+ORDER BY l1.datahora;
+
+# Diferença percentual entre leituras
+
+SELECT
+  l1.id,
+  l1.datahora,
+  l1.temperatura,
+  ((l1.temperatura - l2.temperatura) / l2.temperatura) * 100 AS variacao_percentual
+FROM leituras l1
+JOIN leituras l2 ON l1.id = l2.id + 1
+ORDER BY l1.datahora;
+
+# Tendência linear simples (aproximação)
+
+SELECT
+  DATE(datahora) AS dia,
+  AVG(temperatura) AS media_temp,
+  AVG(umidade) AS media_umidade,
+  AVG(som) AS media_som
+FROM leituras
+GROUP BY DATE(datahora)
+ORDER BY dia;
+
+# Detectar tendência de aumento contínuo
+
+SELECT
+  l1.id, l1.datahora, l1.temperatura,
+  CASE
+    WHEN l1.temperatura > l2.temperatura THEN 'Subindo'
+    WHEN l1.temperatura < l2.temperatura THEN 'Caindo'
+    ELSE 'Estável'
+  END AS tendencia
+FROM leituras l1
+JOIN leituras l2 ON l1.id = l2.id - 1
+ORDER BY l1.datahora;
+
+# Previsão simples com médias móveis acumuladas
+
+SELECT
+  DATE(datahora) AS dia,
+  AVG(temperatura) AS media_temp,
+  SUM(temperatura) / COUNT(*) OVER (ORDER BY DATE(datahora)) AS tendencia_temp
+FROM leituras
+GROUP BY DATE(datahora)
+ORDER BY dia;
